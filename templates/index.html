@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SafeGuard AI | AI-Powered Safety Platform</title>
+    <!-- Google Fonts + Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Leaflet CSS + Plugins -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heatmap.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            transition: background 0.3s, color 0.2s;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        /* Light theme (default) */
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #e9edf2 100%);
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --accent: #dc2626;
+            --accent-hover: #b91c1c;
+            --secondary: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --shadow: 0 8px 32px rgba(0,0,0,0.1);
+            --map-filter: none;
+        }
+        body.dark {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: rgba(30, 41, 59, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --accent: #ef4444;
+            --accent-hover: #dc2626;
+            --shadow: 0 8px 32px rgba(0,0,0,0.4);
+            --map-filter: brightness(0.9) contrast(1.1);
+        }
+        /* Glassmorphism card */
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--shadow);
+            padding: 1.25rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .glass-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        /* Map container */
+        #map {
+            height: 500px;
+            border-radius: 24px;
+            overflow: hidden;
+            filter: var(--map-filter);
+            z-index: 1;
+        }
+        .btn {
+            border-radius: 40px;
+            padding: 0.6rem 1.4rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); transform: scale(1.02); }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--text-secondary); color: var(--text-primary); }
+        .sos-btn {
+            background: #dc2626;
+            box-shadow: 0 0 12px rgba(220,38,38,0.5);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.6); }
+            70% { box-shadow: 0 0 0 12px rgba(220,38,38,0); }
+            100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+        }
+        /* Modal styling */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 32px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 1.8rem;
+            border: 1px solid var(--glass-border);
+        }
+        input, select, textarea {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 40px;
+            padding: 12px 18px;
+            width: 100%;
+            margin-top: 8px;
+            color: var(--text-primary);
+            font-family: inherit;
+        }
+        .nav-links {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .badge-risk {
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .grid-2cols {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 900px) {
+            .grid-2cols { grid-template-columns: 1fr; }
+            body { padding: 12px; }
+        }
+        .auth-container {
+            max-width: 450px;
+            margin: 8vh auto;
+        }
+        .hidden {
+            display: none;
+        }
+        .alert-danger {
+            color: #dc2626;
+            background: rgba(220,38,38,0.1);
+            padding: 8px;
+            border-radius: 12px;
+            margin-top: 12px;
+        }
+        .text-center { text-align: center; }
+        .w-100 { width: 100%; }
+        .mb-2 { margin-bottom: 8px; }
+        .mt-3 { margin-top: 12px; }
+        .mt-4 { margin-top: 16px; }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .search-bar input, .search-bar select {
+            flex: 1;
+        }
+        /* Turn-by-turn directions panel: force solid background + strong contrast (was fading to unreadable gray) */
+        .leaflet-routing-container {
+            background: #ffffff !important;
+            color: #111827 !important;
+            opacity: 1 !important;
+            -webkit-mask-image: none !important;
+            mask-image: none !important;
+            border-radius: 12px !important;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25) !important;
+            max-height: 420px;
+            overflow-y: auto;
+        }
+        .leaflet-routing-container * { opacity: 1 !important; color: #111827 !important; }
+        .leaflet-routing-alt table tr:hover { background: #f3f4f6 !important; }
+        .leaflet-routing-container .leaflet-routing-alt h2,
+        .leaflet-routing-container .leaflet-routing-alt h3 { color: #111827 !important; font-weight: 700; }
+        #routeCancelBtn {
+            position: relative;
+            margin-top: 8px;
+        }
+        .banner-close-btn {
+            position: absolute; right: 14px; top: 10px; background: transparent; border: none;
+            color: #fff; font-size: 1.1rem; cursor: pointer; padding: 2px 8px;
+        }
+        .live-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #dc2626;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 1000;
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ================= AUTH VIEW ================= -->
+<div id="authView">
+    <div class="glass-card auth-container">
+        <h1 class="text-center mb-2"><i class="fas fa-shield-alt" style="color: var(--accent);"></i> SafeGuard AI</h1>
+        <p class="text-center mb-4" style="color: var(--text-secondary);">AI-Powered Safety Platform</p>
+        <!-- Login Form -->
+        <div id="loginForm">
+            <h3>Login</h3>
+            <input type="email" id="loginEmail" placeholder="Email" class="w-100 mb-2">
+            <input type="password" id="loginPassword" placeholder="Password" class="w-100 mb-2">
+            <button class="btn btn-primary w-100" onclick="login()">Login</button>
+            <p class="text-center mt-3">New user? <a href="#" onclick="showRegister()">Register</a></p>
+            <div id="loginError" class="alert-danger hidden"></div>
+        </div>
+        <!-- Register Form -->
+        <div id="registerForm" class="hidden">
+            <h3>Register</h3>
+            <input type="text" id="regUsername" placeholder="Username" class="w-100 mb-2">
+            <input type="email" id="regEmail" placeholder="Email" class="w-100 mb-2">
+            <input type="password" id="regPassword" placeholder="Password" class="w-100 mb-2">
+            <input type="password" id="regConfirm" placeholder="Confirm Password" class="w-100 mb-2">
+            <button class="btn btn-primary w-100" onclick="register()">Create Account</button>
+            <p class="text-center mt-3">Already have an account? <a href="#" onclick="showLogin()">Login</a></p>
+            <div id="regError" class="alert-danger hidden"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= DASHBOARD VIEW ================= -->
+<div id="dashboardView" class="hidden">
+    <div class="glass-card" style="margin-bottom: 20px; padding: 12px 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div>
+                <h1><i class="fas fa-shield-alt" style="color: var(--accent);"></i> SafeGuard AI</h1>
+                <p>Welcome, <strong id="dashboardUsername"></strong> 👋</p>
+            </div>
+            <div class="nav-links">
+                <button class="btn btn-outline" id="darkModeToggle"><i class="fas fa-moon"></i> Dark</button>
+                <button class="btn btn-outline" onclick="openModal('contactsModal')"><i class="fas fa-address-book"></i> Contacts</button>
+                <button class="btn btn-outline" onclick="openModal('reportModal')"><i class="fas fa-flag"></i> Report</button>
+                <button class="btn btn-outline" onclick="openModal('safeRouteModal')"><i class="fas fa-route"></i> Safe Route</button>
+                <button id="adminBtn" class="btn btn-secondary hidden" onclick="openModal('adminModal')"><i class="fas fa-user-shield"></i> Admin</button>
+                <button class="btn btn-outline" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            </div>
+        </div>
+    </div>
+    <div class="grid-2cols">
+        <div>
+            <div class="glass-card" style="padding: 0; position: relative;">
+                <div class="live-badge"><i class="fas fa-circle" style="font-size: 8px; margin-right: 5px;"></i> LIVE TRACKING</div>
+                <div id="map"></div>
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
+                <button class="btn btn-primary sos-btn" onclick="sendSOS()" aria-label="Send emergency SOS alert"><i class="fas fa-bell"></i> SOS Emergency</button>
+                <button class="btn btn-secondary" onclick="startVoiceSOS()" aria-label="Activate voice-triggered SOS"><i class="fas fa-microphone-alt"></i> Voice SOS (Say "Help me")</button>
+                <button class="btn btn-outline" onclick="fetchNearby('police')" aria-label="Find nearby police stations on map"><i class="fas fa-shield-halved"></i> Nearby Police</button>
+                <button class="btn btn-outline" onclick="fetchNearby('hospital')" aria-label="Find nearby hospitals on map"><i class="fas fa-hospital"></i> Nearby Hospitals</button>
+                <button class="btn btn-outline" id="liveAlertBtn" onclick="toggleLiveAlerts()" aria-label="Toggle automatic danger zone alerts" aria-pressed="true"><i class="fas fa-bell"></i> Danger Alerts: ON</button>
+            </div>
+            <div class="glass-card" style="margin-top: 18px;">
+                <i class="fas fa-chart-line"></i> <strong>Live Risk Prediction</strong><br>
+                <span id="selectedAreaRisk">Click on any crime marker to see risk score.</span>
+            </div>
+        </div>
+        <div>
+            <div class="glass-card">
+                <h3><i class="fas fa-newspaper"></i> Crime & Safety News</h3>
+                <div id="newsList" style="max-height: 260px; overflow-y: auto;"></div>
+            </div>
+            <div class="glass-card" style="margin-top: 18px;">
+                <h3><i class="fas fa-chart-simple"></i> Incident Trends (6 months)</h3>
+                <canvas id="trendChart" height="180"></canvas>
+            </div>
+            <div class="glass-card" style="margin-top: 18px;">
+                <h3><i class="fas fa-search"></i> Search & Filter Crime</h3>
+                <div class="search-bar">
+                    <input type="text" id="searchArea" placeholder="Search by area..." class="w-100">
+                    <select id="searchType">
+                        <option value="">All Crime Types</option>
+                        <option>Women Harassment</option>
+                        <option>Child Abuse</option>
+                        <option>Robbery</option>
+                        <option>Chain Snatching</option>
+                        <option>Kidnapping</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="searchCrime()"><i class="fas fa-filter"></i> Filter</button>
+                </div>
+                <button class="btn btn-outline w-100" onclick="resetSearch()"><i class="fas fa-undo"></i> Reset Filters</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div id="contactsModal" class="modal"><div class="modal-content">
+    <h2><i class="fas fa-address-card"></i> Emergency Contacts</h2>
+    <form id="addContactForm">
+        <input type="text" id="contactName" placeholder="Full Name" required>
+        <input type="email" id="contactEmail" placeholder="Email Address" required>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Contact</button>
+    </form>
+    <hr>
+    <h4>Your Trusted Contacts</h4>
+    <ul id="contactsList" style="list-style: none; padding-left: 0;"></ul>
+    <button class="btn btn-outline" onclick="closeModal('contactsModal')">Close</button>
+</div></div>
+
+<div id="reportModal" class="modal"><div class="modal-content">
+    <h2><i class="fas fa-exclamation-triangle"></i> Report Incident</h2>
+    <form id="reportForm">
+        <input type="text" id="incidentArea" placeholder="Area / Location Name" required>
+        <select id="crimeType">
+            <option>Women Harassment</option><option>Child Abuse</option><option>Robbery</option>
+            <option>Chain Snatching</option><option>Kidnapping</option>
+        </select>
+        <input type="number" step="any" id="incidentLat" placeholder="Latitude" required>
+        <input type="number" step="any" id="incidentLng" placeholder="Longitude" required>
+        <textarea id="incidentDesc" rows="2" placeholder="Description (optional)"></textarea>
+        <button type="submit" class="btn btn-primary">Submit Report</button>
+    </form>
+    <button class="btn btn-outline" onclick="closeModal('reportModal')">Cancel</button>
+</div></div>
+
+<div id="safeRouteModal" class="modal"><div class="modal-content">
+    <h2><i class="fas fa-map-marked-alt"></i> Safe Route Planner</h2>
+    <p>Enter destination to avoid high-risk zones:</p>
+    <input type="text" id="destinationAddr" placeholder="Destination (e.g., T Nagar, Chennai)" value="T Nagar">
+    <button class="btn btn-primary" onclick="planSafeRoute()">Plan Safe Route</button>
+    <div id="routeResult" style="margin-top: 15px;"></div>
+    <button class="btn btn-outline" id="routeCancelBtn" style="display:none;" onclick="cancelRoute()" aria-label="Cancel current route"><i class="fas fa-times"></i> Cancel Route</button>
+    <button class="btn btn-outline" onclick="closeModal('safeRouteModal')">Close</button>
+</div></div>
+
+<div id="adminModal" class="modal"><div class="modal-content" style="max-width: 800px;">
+    <h2><i class="fas fa-crown"></i> Admin Control Panel</h2>
+    <h4>➕ Add Crime Data Point</h4>
+    <form id="adminAddCrimeForm">
+        <input type="text" id="crimeArea" placeholder="Area" required>
+        <input type="text" id="crimeTypeAdmin" placeholder="Crime type" required>
+        <input type="number" step="any" id="crimeLat" placeholder="Latitude" required>
+        <input type="number" step="any" id="crimeLng" placeholder="Longitude" required>
+        <select id="crimeRisk">
+            <option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+        </select>
+        <button type="submit" class="btn btn-secondary">Add to Map</button>
+    </form>
+    <hr>
+    <h4>📋 Existing Crime Data</h4>
+    <ul id="adminCrimeList"></ul>
+    <button class="btn btn-outline" onclick="closeModal('adminModal')">Close</button>
+</div></div>
+
+<footer>
+    <i class="fas fa-robot"></i> AI-Powered Safety | Real-time danger-zone alerts | Powered by NCRB Data & Google News (IST)
+</footer>
+
+<!-- Leaflet & Plugins -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+<script>
+    // ---------- GLOBALS ----------
+    let map, userMarker, currentRouting, crimeMarkers = [], heatLayer, trendChart;
+    let liveLocationInterval = null;
+    let darkMode = localStorage.getItem('darkMode') === 'true';
+    if (darkMode) document.body.classList.add('dark');
+
+    // ---------- DANGER-ZONE AUTO-ALERT STATE ----------
+    let liveCrimeZones = [];              // populated from /crime-data, checked on every GPS update
+    let zoneAlertCooldown = {};           // per-zone cooldown so it doesn't re-alarm every 10s
+    let dangerAlertsEnabled = localStorage.getItem('dangerAlertsEnabled') !== 'false'; // ON by default
+    const ALERT_COOLDOWN_MS = 10 * 60 * 1000; // 10 min per zone
+    const DANGER_RADIUS_METERS = { HIGH: 600, MEDIUM: 350, LOW: 150 };
+    
+    // ---------- AUTH & VIEW SWITCHING ----------
+    async function checkSession() {
+        const res = await fetch('/api/check-session');
+        const data = await res.json();
+        if (data.logged_in) {
+            document.getElementById('dashboardUsername').innerText = data.username;
+            if (data.is_admin) document.getElementById('adminBtn').classList.remove('hidden');
+            showDashboard();
+            initMap();
+            loadNews();
+            loadTrendChart();
+            loadNCRBData();
+            startLiveTracking();
+        } else {
+            showAuth();
+        }
+    }
+    
+    async function login() {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+        if (res.ok) {
+            const data = await res.json();
+            document.getElementById('dashboardUsername').innerText = data.username;
+            if (data.is_admin) document.getElementById('adminBtn').classList.remove('hidden');
+            showDashboard();
+            initMap();
+            loadNews();
+            loadTrendChart();
+            loadNCRBData();
+            startLiveTracking();
+        } else {
+            const err = await res.json();
+            document.getElementById('loginError').innerText = err.error || 'Invalid credentials';
+            document.getElementById('loginError').classList.remove('hidden');
+        }
+    }
+    
+    async function register() {
+        const username = document.getElementById('regUsername').value;
+        const email = document.getElementById('regEmail').value;
+        const password = document.getElementById('regPassword').value;
+        const confirm = document.getElementById('regConfirm').value;
+        const res = await fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, email, password, confirm }) });
+        if (res.ok) {
+            alert('Registration successful! Please login.');
+            showLogin();
+        } else {
+            const err = await res.json();
+            document.getElementById('regError').innerText = err.error;
+            document.getElementById('regError').classList.remove('hidden');
+        }
+    }
+    
+    async function logout() {
+        if (liveLocationInterval) clearInterval(liveLocationInterval);
+        await fetch('/api/logout', { method: 'POST' });
+        showAuth();
+        if (map) map.remove();
+    }
+    
+    function showDashboard() { document.getElementById('authView').classList.add('hidden'); document.getElementById('dashboardView').classList.remove('hidden'); }
+    function showAuth() { document.getElementById('dashboardView').classList.add('hidden'); document.getElementById('authView').classList.remove('hidden'); }
+    function showLogin() { document.getElementById('loginForm').classList.remove('hidden'); document.getElementById('registerForm').classList.add('hidden'); }
+    function showRegister() { document.getElementById('registerForm').classList.remove('hidden'); document.getElementById('loginForm').classList.add('hidden'); }
+    
+    // ---------- LIVE LOCATION TRACKING ----------
+    function startLiveTracking() {
+        if (liveLocationInterval) clearInterval(liveLocationInterval);
+        updateAndSendLocation();
+        liveLocationInterval = setInterval(updateAndSendLocation, 10000); // Update every 10 seconds
+    }
+    
+    async function updateAndSendLocation() {
+        const pos = await getCurrentPosition();
+        if (pos) {
+            if (userMarker) {
+                userMarker.setLatLng([pos.lat, pos.lng]);
+            } else if (map) {
+                userMarker = L.marker([pos.lat, pos.lng], {
+                    icon: L.divIcon({ className: 'custom-div-icon', html: '<i class="fas fa-user-circle" style="font-size:24px;color:#3b82f6;"></i>', iconSize: [24,24] })
+                }).addTo(map);
+                userMarker.bindPopup("Your current location").openPopup();
+            }
+            // Show GPS accuracy visually — if this circle is large (100m+), your device
+            // isn't giving a precise fix (common on laptops with no GPS chip, using Wi-Fi/IP
+            // positioning instead), which is why nearby-search can miss things that are actually close.
+            if (pos.accuracy) {
+                if (window._accuracyCircle) map.removeLayer(window._accuracyCircle);
+                window._accuracyCircle = L.circle([pos.lat, pos.lng], {
+                    radius: pos.accuracy, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.08, weight: 1
+                }).addTo(map);
+            }
+            // Send to server
+            await fetch('/update-location', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ latitude: pos.lat, longitude: pos.lng }) });
+            // Auto danger-zone check on every position update
+            checkDangerZones(pos.lat, pos.lng);
+        }
+    }
+
+    // ---------- DANGER-ZONE AUTO-ALERT ----------
+    function distMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000, toRad = d => d * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function playAlarmBeep() {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.value = 880;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            let t = ctx.currentTime;
+            [0, 0.35, 0.7].forEach(off => {
+                gain.gain.setValueAtTime(0.35, t + off);
+                gain.gain.setValueAtTime(0, t + off + 0.22);
+            });
+            osc.start(t);
+            osc.stop(t + 1.1);
+        } catch (e) { console.warn("Alarm audio failed", e); }
+    }
+
+    function checkDangerZones(lat, lng) {
+        if (!dangerAlertsEnabled || !liveCrimeZones.length) return;
+        const now = Date.now();
+        liveCrimeZones.forEach(zone => {
+            const radius = DANGER_RADIUS_METERS[zone.risk] || 200;
+            const d = distMeters(lat, lng, zone.lat, zone.lng);
+            if (d <= radius) {
+                const zoneKey = `${zone.area}-${zone.crime}`;
+                if (now - (zoneAlertCooldown[zoneKey] || 0) > ALERT_COOLDOWN_MS) {
+                    zoneAlertCooldown[zoneKey] = now;
+                    triggerDangerAlert(zone, Math.round(d));
+                }
+            }
+        });
+    }
+
+    function triggerDangerAlert(zone, distance) {
+        playAlarmBeep();
+        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 300]);
+        showDangerBanner(`⚠️ ${zone.risk} RISK ZONE: ${zone.area} (${zone.crime}) — ~${distance}m away. Stay alert!`);
+        if (typeof Notification !== 'undefined' && Notification.permission === "granted") {
+            new Notification("🚨 SafeGuard Danger Alert", { body: `${zone.risk} risk: ${zone.area} — ${zone.crime}. ~${distance}m from you.` });
+        }
+    }
+
+    function showDangerBanner(text) {
+        let banner = document.getElementById('dangerBanner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'dangerBanner';
+            banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2000;background:#dc2626;color:white;padding:14px 40px;text-align:center;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,0.3);animation:pulse 1.5s infinite;';
+            document.body.prepend(banner);
+        }
+        banner.innerHTML = `<span>${text}</span><button class="banner-close-btn" onclick="document.getElementById('dangerBanner').style.display='none';" aria-label="Dismiss alert">✕</button>`;
+        banner.style.display = 'block';
+        clearTimeout(window._bannerTimeout);
+        window._bannerTimeout = setTimeout(() => { banner.style.display = 'none'; }, 8000);
+    }
+
+    function toggleLiveAlerts() {
+        dangerAlertsEnabled = !dangerAlertsEnabled;
+        localStorage.setItem('dangerAlertsEnabled', dangerAlertsEnabled);
+        const btn = document.getElementById('liveAlertBtn');
+        if (btn) {
+            btn.innerHTML = dangerAlertsEnabled ? '<i class="fas fa-bell"></i> Danger Alerts: ON' : '<i class="fas fa-bell-slash"></i> Danger Alerts: OFF';
+            btn.style.background = dangerAlertsEnabled ? 'var(--success)' : '';
+        }
+    }
+
+    async function refreshLiveDangerZones() {
+        try {
+            const res = await fetch('/api/danger-zones/refresh');
+            const data = await res.json();
+            if (data.count > 0) await loadCrimeData(); // pull newly detected zones onto the map
+        } catch (e) { console.warn("Danger-zone refresh failed", e); }
+    }
+    
+    // ---------- MAP & CRIME DATA ----------
+    async function initMap() {
+        map = L.map('map', { zoomControl: false }).setView([13.0827, 80.2707], 13);
+        L.control.zoom({ position: 'topleft' }).addTo(map);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '© OSM' }).addTo(map);
+        addMapLegend();
+        if (typeof Notification !== 'undefined' && Notification.permission === "default") {
+            Notification.requestPermission();
+        }
+        const btn = document.getElementById('liveAlertBtn');
+        if (btn) {
+            btn.innerHTML = dangerAlertsEnabled ? '<i class="fas fa-bell"></i> Danger Alerts: ON' : '<i class="fas fa-bell-slash"></i> Danger Alerts: OFF';
+            btn.style.background = dangerAlertsEnabled ? 'var(--success)' : '';
+        }
+        updateAndSendLocation();
+        await loadCrimeData();
+        await loadNCRBData();
+        refreshLiveDangerZones(); // pull in any fresh news-based danger zones
+        if (!window._dangerZoneInterval) {
+            window._dangerZoneInterval = setInterval(refreshLiveDangerZones, 30 * 60 * 1000); // every 30 min
+        }
+    }
+    
+    function addMapLegend() {
+        const legend = L.control({ position: 'bottomleft' });
+        legend.onAdd = function () {
+            const div = L.DomUtil.create('div', 'map-legend');
+            div.style.cssText = 'background:#111827;color:#fff;padding:8px 12px;border-radius:10px;font-size:0.72rem;box-shadow:0 2px 8px rgba(0,0,0,0.3);line-height:1.6;';
+            div.innerHTML = `
+                <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#dc2626;margin-right:6px;"></span>High risk</div>
+                <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b;margin-right:6px;"></span>Medium risk</div>
+                <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#10b981;margin-right:6px;"></span>Low risk</div>`;
+            return div;
+        };
+        legend.addTo(map);
+    }
+
+    async function loadCrimeData() {
+        const res = await fetch('/crime-data');
+        const crimes = await res.json();
+        liveCrimeZones = crimes; // keep global copy fresh for danger-zone geofence checks
+        
+        // Clear existing markers
+        crimeMarkers.forEach(marker => map.removeLayer(marker));
+        crimeMarkers = [];
+        
+        // Prepare heatmap data
+        const heatPoints = [];
+        
+        crimes.forEach(crime => {
+            let color = crime.risk === "HIGH" ? "#dc2626" : (crime.risk === "MEDIUM" ? "#f59e0b" : "#10b981");
+            let marker = L.circleMarker([crime.lat, crime.lng], {
+                radius: 8,
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.7,
+                weight: 2
+            }).addTo(map);
+            marker.bindPopup(`<b>${crime.area}</b><br>${crime.crime}<br><span class="badge-risk" style="background:${color}">${crime.risk}</span>`);
+            marker.on('click', () => updateRiskPanel(crime.area));
+            crimeMarkers.push(marker);
+            heatPoints.push([crime.lat, crime.lng, crime.risk === "HIGH" ? 1.0 : (crime.risk === "MEDIUM" ? 0.6 : 0.3)]);
+        });
+        
+        // Add heatmap layer
+        if (heatLayer) map.removeLayer(heatLayer);
+        heatLayer = L.heatLayer(heatPoints, { radius: 25, blur: 15, maxZoom: 17 }).addTo(map);
+    }
+    
+    async function searchCrime() {
+        const area = document.getElementById('searchArea').value;
+        const type = document.getElementById('searchType').value;
+        const res = await fetch(`/api/search-crime?area=${encodeURIComponent(area)}&type=${encodeURIComponent(type)}`);
+        const crimes = await res.json();
+        
+        crimeMarkers.forEach(marker => map.removeLayer(marker));
+        crimeMarkers = [];
+        const heatPoints = [];
+        
+        crimes.forEach(crime => {
+            let color = crime.risk === "HIGH" ? "#dc2626" : (crime.risk === "MEDIUM" ? "#f59e0b" : "#10b981");
+            let marker = L.circleMarker([crime.lat, crime.lng], {
+                radius: 8,
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.7
+            }).addTo(map);
+            marker.bindPopup(`<b>${crime.area}</b><br>${crime.crime}<br>Risk: ${crime.risk}`);
+            crimeMarkers.push(marker);
+            heatPoints.push([crime.lat, crime.lng, crime.risk === "HIGH" ? 1.0 : (crime.risk === "MEDIUM" ? 0.6 : 0.3)]);
+        });
+        
+        if (heatLayer) map.removeLayer(heatLayer);
+        heatLayer = L.heatLayer(heatPoints, { radius: 25, blur: 15 }).addTo(map);
+    }
+    
+    function resetSearch() {
+        document.getElementById('searchArea').value = '';
+        document.getElementById('searchType').value = '';
+        loadCrimeData();
+    }
+    
+    async function loadNCRBData() {
+        const res = await fetch('/api/ncrb-data');
+        const data = await res.json();
+        console.log("NCRB Data loaded:", data);
+        // Add NCRB data as additional markers (optional)
+    }
+    
+    const NEWS_CATEGORY_COLORS = {
+        "Child Abuse": "#7c3aed", "Women Harassment": "#dc2626", "Chain Snatching": "#ea580c",
+        "Robbery": "#d97706", "Kidnapping": "#be123c",
+    };
+
+    async function loadNews() {
+        const res = await fetch('/api/news');
+        const news = await res.json();
+        const container = document.getElementById('newsList');
+        if (!news.length) { container.innerHTML = '<p style="color:var(--text-secondary);">No recent alerts.</p>'; return; }
+        container.innerHTML = news.map(a => {
+            const color = NEWS_CATEGORY_COLORS[a.category] || '#6b7280';
+            return `
+            <div style="margin-bottom: 12px; border-left: 3px solid ${color}; padding-left: 10px;">
+                ${a.category ? `<span style="font-size:0.65rem; font-weight:700; color:${color}; text-transform:uppercase;">${a.category}</span><br/>` : ''}
+                <a href="${a.url}" target="_blank" rel="noopener noreferrer" aria-label="Open full article: ${a.title}" style="color: var(--accent); font-weight: 600;">${a.title}</a>
+                ${a.description ? `<p style="font-size: 0.78rem; color: var(--text-secondary); margin:2px 0;">${a.description}...</p>` : ''}
+                <small style="color: var(--text-secondary);">${a.source || 'Google News'}${a.published_ist ? ' · ' + a.published_ist : ''}</small>
+            </div>`;
+        }).join('');
+    }
+    
+    async function loadTrendChart() {
+        const res = await fetch('/incident-stats');
+        const data = await res.json();
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: data.months, datasets: [{ label: 'Incidents reported', data: data.counts, borderColor: '#dc2626', tension: 0.3, fill: true, backgroundColor: 'rgba(220,38,38,0.1)' }] },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+    }
+    
+    async function updateRiskPanel(area) {
+        const res = await fetch(`/risk-prediction/${area}`);
+        const data = await res.json();
+        document.getElementById('selectedAreaRisk').innerHTML = `<strong>${data.area}</strong> → Risk: ${data.risk} (Score: ${data.score})`;
+    }
+    
+    // ---------- SOS & VOICE ----------
+    async function sendSOS() {
+        const pos = await getCurrentPosition();
+        if (!pos) return alert("Location unavailable. Please enable GPS.");
+        const res = await fetch('/sos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ latitude: pos.lat, longitude: pos.lng }) });
+        if (res.ok) alert("🚨 SOS sent to your emergency contacts!");
+        else alert("Failed to send SOS. Add contacts first.");
+    }
+    
+    function startVoiceSOS() {
+        if (!('webkitSpeechRecognition' in window)) { alert("Voice not supported in this browser"); return; }
+        let recognition = new webkitSpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.onresult = (event) => {
+            let text = event.results[0][0].transcript.toLowerCase();
+            if (text.includes("help me") || text.includes("sos")) sendSOS();
+            else alert("Say 'Help me' to trigger SOS");
+        };
+        recognition.start();
+    }
+    
+    function getCurrentPosition() {
+        return new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+                () => resolve(null),
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
+    }
+    
+    // ---------- CONTACTS ----------
+    async function loadContactsList() {
+        const res = await fetch('/contacts-list');
+        if (res.ok) {
+            const contacts = await res.json();
+            const ul = document.getElementById('contactsList');
+            if (ul) ul.innerHTML = contacts.map(c => `<li><i class="fas fa-envelope"></i> ${c.name} (${c.email}) <button onclick="deleteContact(${c.id})" style="margin-left:10px; background:#dc2626; color:white; border:none; border-radius:20px; padding:2px 8px;">🗑️</button></li>`).join('');
+        }
+    }
+    
+    async function deleteContact(id) {
+        await fetch(`/admin/delete-contact/${id}`, { method: 'DELETE' });
+        loadContactsList();
+    }
+    
+    document.getElementById('addContactForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('contactName').value;
+        const email = document.getElementById('contactEmail').value;
+        await fetch('/contacts', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}` });
+        closeModal('contactsModal');
+        loadContactsList();
+    });
+    
+    // ---------- REPORT INCIDENT ----------
+    document.getElementById('reportForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new URLSearchParams();
+        formData.append('area', document.getElementById('incidentArea').value);
+        formData.append('crime_type', document.getElementById('crimeType').value);
+        formData.append('latitude', document.getElementById('incidentLat').value);
+        formData.append('longitude', document.getElementById('incidentLng').value);
+        formData.append('description', document.getElementById('incidentDesc').value);
+        await fetch('/report-incident', { method: 'POST', body: formData });
+        alert("Incident reported. Thank you for helping community!");
+        closeModal('reportModal');
+        loadCrimeData();
+        loadTrendChart();
+    });
+    
+    // ---------- NEARBY SERVICES ----------
+    async function fetchNearby(type) {
+        const pos = await getCurrentPosition();
+        if (!pos) return alert("Enable location to find nearby services");
+        if (window.tempMarkers) window.tempMarkers.forEach(m => map.removeLayer(m));
+        window.tempMarkers = [];
+        let places;
+        try {
+            const res = await fetch(`/nearby/${type}/${pos.lat}/${pos.lng}`);
+            if (!res.ok) throw new Error(`Server error ${res.status}`);
+            places = await res.json();
+        } catch (e) {
+            alert(`Couldn't fetch nearby ${type} right now. Please try again in a moment.`);
+            return;
+        }
+        if (!places || places.length === 0) {
+            const accNote = pos.accuracy ? ` Your GPS accuracy right now is ~${Math.round(pos.accuracy)}m` +
+                (pos.accuracy > 100 ? ' (poor — laptops without a GPS chip use Wi-Fi/IP location, which can be off by hundreds of metres).' : '.') : '';
+            alert(`No ${type} stations found in OpenStreetMap's data within a few km of (${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}).${accNote}\n\nIf a station is genuinely right next to you, it's likely just not tagged in OpenStreetMap yet (it's crowd-sourced, coverage varies) — check the blue accuracy circle on the map against your real position, or search that address on openstreetmap.org to confirm.`);
+            return;
+        }
+        const bounds = [[pos.lat, pos.lng]];
+        places.forEach(p => {
+            let icon = type === 'police' ? 'fa-shield-halved' : 'fa-hospital';
+            let marker = L.marker([p.lat, p.lon], { icon: L.divIcon({ html: `<i class="fas ${icon}" style="color:#3b82f6; font-size:24px;"></i>`, iconSize: [24,24] }) }).addTo(map);
+            marker.bindPopup(`<b>${p.name}</b><br>Nearby ${type}`);
+            window.tempMarkers.push(marker);
+            bounds.push([p.lat, p.lon]);
+        });
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 }); // <-- this was the actual bug: pins were added but map view never moved to reveal them
+        showNearbyClearBtn(type, places.length);
+    }
+
+    function showNearbyClearBtn(type, count) {
+        let bar = document.getElementById('nearbyResultBar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'nearbyResultBar';
+            bar.style.cssText = 'position:absolute;bottom:16px;left:16px;z-index:1500;background:#111827;color:#fff;padding:8px 14px;border-radius:20px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+            document.getElementById('map').appendChild(bar);
+        }
+        bar.innerHTML = `<span>Found ${count} ${type} nearby</span><button onclick="clearNearby()" aria-label="Clear nearby results" style="background:transparent;border:1px solid #fff;color:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;">Clear</button>`;
+        bar.style.display = 'flex';
+    }
+
+    function clearNearby() {
+        if (window.tempMarkers) window.tempMarkers.forEach(m => map.removeLayer(m));
+        window.tempMarkers = [];
+        const bar = document.getElementById('nearbyResultBar');
+        if (bar) bar.style.display = 'none';
+    }
+    
+    // ---------- SAFE ROUTE ----------
+    async function planSafeRoute() {
+        const dest = document.getElementById('destinationAddr').value;
+        const pos = await getCurrentPosition();
+        if (!pos) return;
+        const geo = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(dest)}, Chennai&format=json&limit=1`);
+        const geoData = await geo.json();
+        if (!geoData.length) { alert("Destination not found"); return; }
+        const destLat = geoData[0].lat, destLon = geoData[0].lon;
+        if (currentRouting) map.removeControl(currentRouting);
+        currentRouting = L.Routing.control({
+            waypoints: [L.latLng(pos.lat, pos.lng), L.latLng(destLat, destLon)],
+            routeWhileDragging: true,
+            addWaypoints: false,
+            lineOptions: { styles: [{ color: '#dc2626', weight: 5 }] }
+        }).addTo(map);
+        document.getElementById('routeResult').innerHTML = `<i class="fas fa-check-circle"></i> Route planned. Avoid high-risk zones recommended.`;
+        document.getElementById('routeCancelBtn').style.display = 'inline-flex';
+    }
+
+    function cancelRoute() {
+        if (currentRouting) { map.removeControl(currentRouting); currentRouting = null; }
+        document.getElementById('routeResult').innerHTML = '';
+        document.getElementById('routeCancelBtn').style.display = 'none';
+    }
+    
+    // ---------- ADMIN FUNCTIONS ----------
+    async function loadAdminCrimes() {
+        const res = await fetch('/crime-data');
+        const crimes = await res.json();
+        const list = document.getElementById('adminCrimeList');
+        list.innerHTML = crimes.map(c => `<li><b>${c.area}</b> (${c.crime}) Risk: ${c.risk} <button onclick="deleteCrime(${c.id})" style="margin-left:10px; background:#dc2626; color:white; border:none; border-radius:20px; padding:2px 8px;">🗑️</button></li>`).join('');
+    }
+    
+    window.deleteCrime = async (id) => {
+        await fetch(`/admin/delete-crime/${id}`, { method: 'DELETE' });
+        loadAdminCrimes();
+        loadCrimeData();
+    };
+    
+    document.getElementById('adminAddCrimeForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = new URLSearchParams();
+        form.append('area', document.getElementById('crimeArea').value);
+        form.append('crime_type', document.getElementById('crimeTypeAdmin').value);
+        form.append('latitude', document.getElementById('crimeLat').value);
+        form.append('longitude', document.getElementById('crimeLng').value);
+        form.append('risk_level', document.getElementById('crimeRisk').value);
+        await fetch('/admin/add-crime', { method: 'POST', body: form });
+        loadAdminCrimes();
+        loadCrimeData();
+        alert("Crime data added");
+    });
+    
+    // ---------- MODAL HELPERS ----------
+    function openModal(id) { 
+        document.getElementById(id).style.display = 'flex'; 
+        if (id === 'contactsModal') loadContactsList(); 
+        if (id === 'adminModal') loadAdminCrimes(); 
+    }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    
+    // Dark mode toggle
+    document.getElementById('darkModeToggle')?.addEventListener('click', () => { 
+        document.body.classList.toggle('dark'); 
+        localStorage.setItem('darkMode', document.body.classList.contains('dark')); 
+    });
+    
+    window.addEventListener('load', checkSession);
+</script>
+</body>
+</html>

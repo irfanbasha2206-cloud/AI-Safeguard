@@ -1,0 +1,10 @@
+Flask==2.3.3
+Flask-Mail==0.9.1
+Flask-Caching==2.1.0
+Werkzeug==2.3.7
+python-dotenv==1.0.0
+requests==2.31.0
+pandas==2.0.3
+folium==0.15.1
+feedparser==6.0.11    # free, keyless RSS parsing (Google News RSS) for live danger-zone detection
+scikit-learn==1.3.0   # (optional – for AI risk prediction, though not strictly used in the current code)
